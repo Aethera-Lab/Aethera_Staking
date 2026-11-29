@@ -115,9 +115,9 @@ module aethera_staking::project_token {
         total_claimed:                u64,    // audit trail
     }
 
-    // ==================================================================
+   
     // Admin functions
-    // ==================================================================
+   
 
     /// Called ONCE, globally. Creates the hub at the admin's address.
     /// project_authority = the ProjectRegistry address (so we can read token params).
@@ -246,6 +246,25 @@ module aethera_staking::project_token {
         let _ = source_hash; // retained for auditability; emit event in production
     }
 
+    /// Adjust how long a NAV is trusted before staking is blocked with E_NAV_STALE.
+    /// NAV here is a slow-moving, operator-attested valuation (revalued per the PPA
+    /// schedule, not tick-by-tick), so this window is measured in days, e.g. 90 days
+    /// = 7_776_000 seconds. Lets an already-initialized project be retuned without a
+    /// re-init. Allowed at any lifecycle.
+    public entry fun set_max_staleness_seconds(
+        admin:         &signer,
+        hub_authority: address,
+        project_id:    u64,
+        new_max_staleness_seconds: u64,
+    ) acquires ProjectTokenHub {
+        let hub = borrow_global_mut<ProjectTokenHub>(hub_authority);
+        assert!(signer::address_of(admin) == hub.admin, E_NOT_ADMIN);
+        assert!(table::contains(&hub.states, project_id), E_PROJECT_TOKEN_NOT_FOUND);
+
+        let state = table::borrow_mut(&mut hub.states, project_id);
+        state.max_staleness_seconds = new_max_staleness_seconds;
+    }
+
     /// Distribute revenue as yield. APT comes from the admin and lands in the
     /// project's isolated yield vault in the SAME transaction the accounting moves.
     public entry fun distribute_yield(
@@ -323,9 +342,7 @@ module aethera_staking::project_token {
         let _ = reason_code; // emit event with reason in production
     }
 
-    // ==================================================================
     // Investor functions
-    // ==================================================================
 
     /// Mint project tokens for an investor who just staked. Called CROSS-MODULE by
     /// state::sol_stake (hence `public fun`, not `entry`). Returns the number of
@@ -487,9 +504,9 @@ module aethera_staking::project_token {
         helpers::transfer_coins_to_player(investor, coins);
     }
 
-    // ==================================================================
+   
     // View functions
-    // ==================================================================
+   
 
     #[view]
     public fun get_token_balance(
@@ -559,5 +576,15 @@ module aethera_staking::project_token {
         let hub = borrow_global<ProjectTokenHub>(hub_authority);
         assert!(table::contains(&hub.states, project_id), E_PROJECT_TOKEN_NOT_FOUND);
         table::borrow(&hub.states, project_id).total_supply
+    }
+
+        #[view]
+    public fun get_token_metadata_addr(
+        hub_authority: address,
+        project_id:    u64,
+    ): address acquires ProjectTokenHub {
+        let hub = borrow_global<ProjectTokenHub>(hub_authority);
+        assert!(table::contains(&hub.states, project_id), E_PROJECT_TOKEN_NOT_FOUND);
+        table::borrow(&hub.states, project_id).token_metadata_addr
     }
 }

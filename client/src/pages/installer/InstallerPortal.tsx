@@ -2,11 +2,11 @@ import { useState, useEffect } from "react";
 import { useWallet } from "@aptos-labs/wallet-adapter-react";
 import type { InputTransactionData } from "@aptos-labs/wallet-adapter-react";
 import { useNavigate } from "react-router-dom";
+import { useWalletModal } from "../../components/WalletModal";
 import { getInstaller, getBalance, type InstallerInfo } from "../../services/api";
 import "./InstallerPortal.css";
 
-const CONTRACT_ADDRESS = import.meta.env.VITE_CONTRACT_ADDRESS ||
-  "0x3894481b4dab10b691e954de7836b39fab6ea587861a613792aabd2f21008747";
+const CONTRACT_ADDRESS = import.meta.env.VITE_CONTRACT_ADDRESS;
 
 const REGISTRY_AUTHORITY = import.meta.env.VITE_REGISTRY_AUTHORITY || CONTRACT_ADDRESS;
 const PROJECT_AUTHORITY  = import.meta.env.VITE_PROJECT_AUTHORITY  || CONTRACT_ADDRESS;
@@ -21,7 +21,8 @@ const ORACLE_LOCATIONS = [
 const STEPS = ["Connect Wallet", "Register", "KYC", "Submit Project", "Status"];
 
 export default function InstallerPortal() {
-  const { connect, disconnect, account, connected, wallets, signAndSubmitTransaction } = useWallet();
+  const { disconnect, account, connected, signAndSubmitTransaction } = useWallet();
+  const { open: openWalletModal } = useWalletModal();
   const navigate = useNavigate();
 
   const [step, setStep] = useState(0);
@@ -48,7 +49,6 @@ export default function InstallerPortal() {
   const [yieldBps, setYieldBps]             = useState("800");
 
   const walletAddress = account?.address?.toString() || null;
-  const petra = wallets?.find((w) => w.name.toLowerCase().includes("petra"));
 
   // Auto-advance step when wallet connects - ALWAYS fetch fresh data
   useEffect(() => {
@@ -120,12 +120,7 @@ export default function InstallerPortal() {
     }
   };
 
-  const handleConnect = async () => {
-    const w = petra || wallets?.[0];
-    if (!w) { window.open("https://petra.app/", "_blank"); return; }
-    setLoading(true);
-    try { await connect(w.name); } finally { setLoading(false); }
-  };
+  const handleConnect = () => openWalletModal();
 
   // Step 1 — Register
   const handleRegister = async () => {
@@ -539,7 +534,7 @@ export default function InstallerPortal() {
   };
 
   const kycStatusColor = (s: number) =>
-    s === 2 ? "#16a34a" : s === 3 ? "#dc2626" : s === 1 ? "#d97706" : "#64748b";
+    s === 2 ? "#16a34a" : s === 3 ? "#dc2626" : s === 1 ? "#d97706" : "#8a8073";
 
   return (
     <div className="installer-portal">
@@ -597,7 +592,7 @@ export default function InstallerPortal() {
             <h2>Connect Your Wallet</h2>
             <p>Connect your Petra wallet to start the installer onboarding process.</p>
             <button className="primary-btn" onClick={handleConnect} disabled={loading}>
-              {loading ? "Connecting..." : "🔗 Connect Petra Wallet"}
+              {loading ? "Connecting..." : "🔗 Connect Wallet"}
             </button>
           </div>
         )}
@@ -623,7 +618,7 @@ export default function InstallerPortal() {
                 <button 
                   className="primary-btn" 
                   onClick={() => setStep(2)} 
-                  style={{ flex: 1, background: '#10b981' }}
+                  style={{ flex: 1 }}
                   title="Already registered? Click to proceed to KYC"
                 >
                   Proceed to KYC →
@@ -665,7 +660,7 @@ export default function InstallerPortal() {
                       setStep(4); // KYC submitted → Awaiting Approval
                     }
                   }} 
-                  style={{ flex: 1, background: '#10b981' }}
+                  style={{ flex: 1 }}
                   title={installerInfo.kyc_status === 2 ? "KYC Approved - Go to Projects" : "KYC Submitted - Awaiting Approval"}
                 >
                   {installerInfo.kyc_status === 2 ? "Go to Projects →" : "Awaiting Approval →"}
